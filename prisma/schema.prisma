@@ -4,30 +4,95 @@ generator client {
 
 datasource db {
   provider = "mysql"
-  url = env("DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
 
 model Category {
-  id Int @id @default(autoincrement())
-  name String @unique
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
   questions Question[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 }
 
 model Question {
-  id Int @id @default(autoincrement())
+  id         Int     @id @default(autoincrement())
   categoryId Int
-  value Int // 200 400 600
-  prompt String
-  answer String 
-  isUsed Boolean @default(false)
+  value      Int // 200 400 600
+  prompt     String
+  answer     String
+  isUsed     Boolean @default(false)
 
-  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  gameQuestions GameQuestion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([categoryId])
   @@index([value])
+}
+
+enum GameStatus {
+  ACTIVE
+  FINISHED
+}
+
+enum GameQuestionStatus {
+  AVAILABLE
+  REVEALED
+  STEAL
+  USED
+}
+
+model Game {
+  id     Int        @id @default(autoincrement())
+  status GameStatus @default(ACTIVE)
+
+  currentPlayerId   Int
+  currentQuestionId Int?
+
+  players       GamePlayer[]
+  gameQuestions GameQuestion[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GamePlayer {
+  id        Int    @id @default(autoincrement())
+  gameId    Int
+  name      String
+  score     Int @default(0)
+  turnOrder Int
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([gameId, turnOrder])
+  @@index([gameId])
+}
+
+model GameQuestion {
+  id         Int                @id @default(autoincrement())
+  gameId     Int
+  questionId Int
+  status     GameQuestionStatus @default(AVAILABLE)
+
+  selectedByPlayerId       Int?
+  firstAttemptByPlayerId Int?
+  stealAttemptByPlayerId Int?
+  awardedToPlayerId      Int?
+
+  game     Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([gameId, questionId])
+  @@index([gameId])
+  @@index([questionId])
 }

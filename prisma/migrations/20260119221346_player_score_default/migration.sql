@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `GamePlayer` MODIFY `score` INTEGER NOT NULL DEFAULT 0;

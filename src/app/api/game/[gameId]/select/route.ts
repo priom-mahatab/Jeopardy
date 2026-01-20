@@ -1,0 +1,37 @@
+// api to reveal a question
+
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function POST(req: Request, {params}: {params: {gameId: string}}) {
+    const gameId = Number(params.gameId);
+    const body = await req.json();
+    const questionId = Number(body?.questionId);
+
+    if (!Number.isFinite(gameId) || !Number.isFinite(questionId)) {
+        return NextResponse.json({ error: "Invalid ids" }, { status: 400 });
+    }
+
+    const game = await prisma.game.findUnique({ where: {id: gameId}});
+    if (!game) return NextResponse.json({ error: "Game not found"}, {status: 404});
+
+    const gq = await prisma.gameQuestion.findUnique({ where: {id: questionId}});
+
+    if (!gq) return NextResponse.json({ error: "GameQuestion not found"}, {status: 404});
+    if (gq.status === "USED") return NextResponse.json({ error: "Already used" }, { status: 409});
+
+    await prisma.gameQuestion.update({
+        where: {id: gq.id},
+        data: {
+            status: "REVEALED",
+            selectedByPlayerId: game.currentPlayerId,
+        },
+    });
+
+    await prisma.game.update({
+        where: { id: gameId },
+        data: { currentQuestionId: questionId},
+    });
+
+    return NextResponse.json({ ok: true });
+}
