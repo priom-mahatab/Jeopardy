@@ -3,16 +3,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-export async function POST(req: Request, {params}: {params: {gameId: string}}) {
-    const gameId = Number(params.gameId);
+export async function POST(
+    req: Request,
+    ctx: { params: Promise<{ gameId: string }> }
+) {
+    const { gameId } = await ctx.params;
+    const gid = Number(gameId);
     const body = await req.json();
     const questionId = Number(body?.questionId);
 
-    if (!Number.isFinite(gameId) || !Number.isFinite(questionId)) {
+    if (!Number.isFinite(gid) || !Number.isFinite(questionId)) {
         return NextResponse.json({ error: "Invalid ids" }, { status: 400 });
     }
 
-    const game = await prisma.game.findUnique({ where: {id: gameId}});
+    const game = await prisma.game.findUnique({ where: {id: gid}});
     if (!game) return NextResponse.json({ error: "Game not found"}, {status: 404});
 
     const gq = await prisma.gameQuestion.findUnique({ where: {id: questionId}});
@@ -29,7 +33,7 @@ export async function POST(req: Request, {params}: {params: {gameId: string}}) {
     });
 
     await prisma.game.update({
-        where: { id: gameId },
+        where: { id: gid },
         data: { currentQuestionId: questionId},
     });
 

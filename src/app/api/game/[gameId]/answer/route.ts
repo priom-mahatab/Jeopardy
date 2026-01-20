@@ -3,27 +3,31 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-export async function POST(req: Request, {params}: {params: {gameId: string}}) {
-    const gameId = Number(params.gameId);
+export async function POST(
+    req: Request,
+    ctx: { params: Promise<{ gameId: string }> }
+) {
+    const { gameId } = await ctx.params;
+    const gid = Number(gameId);
     const body = await req.json().catch(() => null);
 
     const questionId = Number(body?.questionId);
     const playerId = Number(body?.playerId);
     const correct = Boolean(body?.correct);
 
-    if (![gameId, questionId, playerId].every(Number.isFinite)) {
+    if (![gid, questionId, playerId].every(Number.isFinite)) {
         return NextResponse.json({error: "Invalid ids"}, { status: 400 });
     }
 
     const game = await prisma.game.findUnique({
-        where: {id: gameId},
+        where: {id: gid},
         include: {players: {orderBy: {turnOrder: "asc"}}}
     });
 
     if (!game) return NextResponse.json({error: "Game not found"}, {status: 404});
 
     const gq = await prisma.gameQuestion.findUnique({
-        where: {gameId_questionId: {gameId, questionId}},
+        where: {gameId_questionId: {gameId: gid, questionId}},
     });
     
     if (!gq) return NextResponse.json({ error: "GameQuestion not found"}, {status: 404});
@@ -55,7 +59,7 @@ export async function POST(req: Request, {params}: {params: {gameId: string}}) {
         });
 
         await prisma.game.update({
-            where: {id: gameId},
+            where: {id: gid},
             data: { currentQuestionId: null},
         });
     };
@@ -90,7 +94,7 @@ export async function POST(req: Request, {params}: {params: {gameId: string}}) {
             });
             await award(playerId);
             // correct steal: turn switches to stealer
-            await prisma.game.update({ where: {id: gameId}, data: {currentPlayerId: playerId}});
+            await prisma.game.update({ where: {id: gid}, data: {currentPlayerId: playerId}});
             return NextResponse.json({ ok: true, nextPlayerId: playerId});
         } else {
             // failed steal
@@ -100,7 +104,7 @@ export async function POST(req: Request, {params}: {params: {gameId: string}}) {
             });
 
             await prisma.game.update({
-                where: {id: gameId },
+                where: {id: gid },
                 data: { currentQuestionId: null, currentPlayerId: otherPlayer.id },
             });
 
