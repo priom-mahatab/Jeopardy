@@ -9,7 +9,7 @@ export async function POST(
 ) {
     const { gameId } = await ctx.params;
     const gid = Number(gameId);
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
     const questionId = Number(body?.questionId);
 
     if (!Number.isFinite(gid) || !Number.isFinite(questionId)) {
@@ -19,7 +19,13 @@ export async function POST(
     const game = await prisma.game.findUnique({ where: {id: gid}});
     if (!game) return NextResponse.json({ error: "Game not found"}, {status: 404});
 
-    const gq = await prisma.gameQuestion.findUnique({ where: {id: questionId}});
+    if (game.currentQuestionId !== null) {
+        return NextResponse.json({ error: "A question is already active"}, { status: 409 });
+    }
+
+    const gq = await prisma.gameQuestion.findUnique({
+        where: {gameId_questionId: {gameId: gid, questionId} },
+    });
 
     if (!gq) return NextResponse.json({ error: "GameQuestion not found"}, {status: 404});
     if (gq.status === "USED") return NextResponse.json({ error: "Already used" }, { status: 409});
@@ -29,6 +35,8 @@ export async function POST(
         data: {
             status: "REVEALED",
             selectedByPlayerId: game.currentPlayerId,
+            lockedAt: new Date(),
+            timerEndsAt: new Date(Date.now() + 30_000),
         },
     });
 
