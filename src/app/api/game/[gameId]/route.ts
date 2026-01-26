@@ -26,14 +26,14 @@ export async function GET(
         include: {
             questions: {
                 orderBy: {value: "asc"},
-                select: {id: true, value: true, prompt: true}
+                select: {id: true, value: true, prompt: true,}
             },
         },
     });
 
     const gq = await prisma.gameQuestion.findMany({
         where: { gameId: gid },
-        select: {questionId: true, status: true, awardedToPlayerId: true},
+        select: {questionId: true, status: true, awardedToPlayerId: true, timerEndsAt: true, lockedAt: true },
     });
 
     const statusByQuestionId = new Map(gq.map((x) => [x.questionId, x]));
@@ -43,10 +43,15 @@ export async function GET(
         categories: categories.map((c) => ({
             id: c.id,
             name: c.name,
-            questions: c.questions.map((q) => ({
-                ...q,
-                gameStatus: statusByQuestionId.get(q.id)?.status ?? "AVAILABLE",
-            })),
+            questions: c.questions.map((q) => {
+                const row = statusByQuestionId.get(q.id);
+                return {
+                    ...q,
+                    gameStatus: row?.status ?? "AVAILABLE",
+                    timerEndsAt: row?.timerEndsAt ?? null,
+                    lockedAt: row?.lockedAt ?? null,
+                };
+            }),
         })),
     });
 }
